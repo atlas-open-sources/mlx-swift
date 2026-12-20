@@ -207,6 +207,14 @@ template <typename T>
 Simd<T, 1> recip(Simd<T, 1> in) {
   return T(1.0) / in;
 }
+template <typename T>
+Simd<bool, 1> signbit(Simd<T, 1> in) {
+  if constexpr (std::is_same_v<T, float16_t> || std::is_same_v<T, bfloat16_t>) {
+    return std::signbit(static_cast<float>(in.value));
+  } else {
+    return std::signbit(in.value);
+  }
+}
 template <typename T> Simd<T, 1> operator-(Simd<T, 1> in) { return std::negate{}(in.value); }
 template <typename T> Simd<T, 1> operator!(Simd<T, 1> in) { return std::logical_not{}(in.value); }
 template <typename T> Simd<T, 1> acos(Simd<T, 1> in) { return std::acos(in.value); }
@@ -446,8 +454,9 @@ Simd<T, N> exp(Simd<T, N> in) {
     Simd<float, N> x_init = in;
     auto x = x_init * 1.442695f;
     Simd<float, N> ipart, fpart;
-    ipart = floor(x + 0.5);
-    fpart = x - ipart;
+    ipart = floor(x + 0.5f);
+    fpart = fma(x_init, Simd<float, N>(1.442695f), -ipart);
+    fpart = fma(x_init, Simd<float, N>(1.925963e-8f), fpart);
     x = 1.535336188319500e-4f;
     x = fma(x, fpart, 1.339887440266574e-3f);
     x = fma(x, fpart, 9.618437357674640e-3f);
@@ -668,6 +677,16 @@ struct Sign {
     }
   }
   template <typename T> T operator()(T x) { return (*this)(Simd<T, 1>(x)).value; }
+};
+struct SignBit {
+  template <typename T>
+  bool operator()(T x) {
+    return simd::signbit(Simd<T, 1>(x)).value;
+  }
+  template <typename T, int N>
+  Simd<bool, N> operator()(Simd<T, N> x) {
+    return simd::signbit(x);
+  }
 };
 struct Square {
   template <int N, typename T>
