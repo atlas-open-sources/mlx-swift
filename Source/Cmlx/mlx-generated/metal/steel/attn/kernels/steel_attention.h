@@ -787,11 +787,11 @@ template <
       tile_matmad(Stile, Qtiles[dd], Ktile, Stile);
     }
 
-    if constexpr (WN == 2) {
+    if (WN == 2) {
       constexpr int s_xchg_stride = decltype(Stile)::kElemsPerTile * 32;
       constexpr int s_xchg_size = WM * WN * s_xchg_stride;
       static_assert(
-          s_xchg_size * sizeof(AccumType) <= tgp_mem_s * sizeof(T),
+          WN != 2 || s_xchg_size * sizeof(AccumType) <= tgp_mem_s * sizeof(T),
           "The score exchange must fit in KV_smem");
 
       threadgroup_barrier(mem_flags::mem_threadgroup);
